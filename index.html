@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accept Base Escrow Ownership</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f7fb;
+        --panel: #ffffff;
+        --text: #111827;
+        --muted: #5b6475;
+        --line: #dfe3eb;
+        --primary: #1f5eff;
+        --primary-dark: #174bd1;
+        --danger: #b42318;
+        --success: #067647;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+      }
+
+      main {
+        width: min(720px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 40px 0;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 24px;
+        box-shadow: 0 18px 60px rgb(17 24 39 / 8%);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 24px;
+        line-height: 1.2;
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .grid {
+        display: grid;
+        gap: 12px;
+        margin: 24px 0;
+      }
+
+      .row {
+        display: grid;
+        gap: 6px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fbfcff;
+      }
+
+      .label {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: uppercase;
+      }
+
+      code {
+        overflow-wrap: anywhere;
+        font-family:
+          "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 13px;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      button {
+        min-height: 44px;
+        border: 0;
+        border-radius: 8px;
+        padding: 0 16px;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .primary {
+        background: var(--primary);
+        color: white;
+      }
+
+      .primary:not(:disabled):hover {
+        background: var(--primary-dark);
+      }
+
+      .secondary {
+        background: #eef2ff;
+        color: #17358f;
+      }
+
+      .status {
+        min-height: 48px;
+        margin-top: 18px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: var(--muted);
+        white-space: pre-wrap;
+      }
+
+      .status.success {
+        border-color: rgb(6 118 71 / 30%);
+        color: var(--success);
+        background: rgb(6 118 71 / 7%);
+      }
+
+      .status.error {
+        border-color: rgb(180 35 24 / 30%);
+        color: var(--danger);
+        background: rgb(180 35 24 / 7%);
+      }
+
+      .warning {
+        margin-top: 18px;
+        color: #7a4d00;
+        background: #fff8e8;
+        border: 1px solid #f1d28a;
+        border-radius: 8px;
+        padding: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="panel">
+        <h1>Accept Base Escrow Ownership</h1>
+        <p>
+          Connect Rabby on Base mainnet, confirm the pending owner, then submit
+          the ownership acceptance transaction.
+        </p>
+
+        <div class="grid">
+          <div class="row">
+            <span class="label">Escrow Contract</span>
+            <code id="contractAddress">0x5E3cca8Fc360C9dC28AE28CF65fd073e940Ec375</code>
+          </div>
+          <div class="row">
+            <span class="label">Expected Wallet</span>
+            <code id="expectedOwner">0x35C76bF5A701A30629d9706F4c8f77a4a0cA5978</code>
+          </div>
+          <div class="row">
+            <span class="label">Connected Wallet</span>
+            <code id="connectedWallet">Not connected</code>
+          </div>
+          <div class="row">
+            <span class="label">Contract State</span>
+            <code id="contractState">Not checked</code>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="secondary" id="connectButton" type="button">Connect Rabby</button>
+          <button class="secondary" id="checkButton" type="button" disabled>Check State</button>
+          <button class="primary" id="acceptButton" type="button" disabled>Accept Ownership</button>
+        </div>
+
+        <div class="status" id="status">Ready.</div>
+
+        <p class="warning">
+          This page sends exactly one transaction to the escrow contract:
+          <code>acceptOwnership()</code> on Base mainnet.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      const BASE_CHAIN_ID_HEX = "0x2105";
+      const BASE_CHAIN_ID_DECIMAL = 8453;
+      const BASE_RPC_URL = "https://mainnet.base.org";
+      const BASE_EXPLORER = "https://basescan.org";
+      const ESCROW_ADDRESS = "0x5E3cca8Fc360C9dC28AE28CF65fd073e940Ec375";
+      const EXPECTED_OWNER = "0x35C76bF5A701A30629d9706F4c8f77a4a0cA5978";
+
+      const SELECTORS = {
+        owner: "0x8da5cb5b",
+        pendingOwner: "0xe30c3978",
+        acceptOwnership: "0x79ba5097",
+      };
+
+      const $ = (id) => document.getElementById(id);
+      let account = null;
+
+      function setStatus(message, type = "") {
+        const el = $("status");
+        el.textContent = message;
+        el.className = `status ${type}`.trim();
+      }
+
+      function normalize(address) {
+        return String(address || "").toLowerCase();
+      }
+
+      function decodeAddress(result) {
+        if (!result || result === "0x") return null;
+        return "0x" + result.slice(-40);
+      }
+
+      async function requireProvider() {
+        if (!window.ethereum) {
+          throw new Error("Rabby or another EVM wallet was not found in this browser.");
+        }
+        return window.ethereum;
+      }
+
+      async function switchToBase(provider) {
+        try {
+          await provider.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: BASE_CHAIN_ID_HEX }],
+          });
+        } catch (error) {
+          if (error && error.code === 4902) {
+            await provider.request({
+              method: "wallet_addEthereumChain",
+              params: [
+                {
+                  chainId: BASE_CHAIN_ID_HEX,
+                  chainName: "Base",
+                  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+                  rpcUrls: [BASE_RPC_URL],
+                  blockExplorerUrls: [BASE_EXPLORER],
+                },
+              ],
+            });
+            return;
+          }
+          throw error;
+        }
+      }
+
+      async function ethCall(data) {
+        const provider = await requireProvider();
+        return provider.request({
+          method: "eth_call",
+          params: [{ to: ESCROW_ADDRESS, data }, "latest"],
+        });
+      }
+
+      async function refreshState() {
+        const provider = await requireProvider();
+        await switchToBase(provider);
+
+        const owner = decodeAddress(await ethCall(SELECTORS.owner));
+        const pendingOwner = decodeAddress(await ethCall(SELECTORS.pendingOwner));
+
+        $("contractState").textContent =
+          `owner: ${owner}\npendingOwner: ${pendingOwner}`;
+
+        const connectedMatches = normalize(account) === normalize(EXPECTED_OWNER);
+        const pendingMatches = normalize(pendingOwner) === normalize(EXPECTED_OWNER);
+
+        $("acceptButton").disabled = !(connectedMatches && pendingMatches);
+
+        if (!pendingMatches) {
+          setStatus(
+            "Pending owner is not the expected wallet. Do not accept from this page.",
+            "error",
+          );
+          return;
+        }
+
+        if (!connectedMatches) {
+          setStatus(
+            "Pending owner is correct. Connect the expected owner wallet to accept.",
+            "error",
+          );
+          return;
+        }
+
+        setStatus("Ready to accept ownership from the connected wallet.", "success");
+      }
+
+      async function connect() {
+        try {
+          const provider = await requireProvider();
+          await switchToBase(provider);
+          const accounts = await provider.request({ method: "eth_requestAccounts" });
+          account = accounts[0];
+          $("connectedWallet").textContent = account;
+          $("checkButton").disabled = false;
+          await refreshState();
+        } catch (error) {
+          setStatus(error.message || String(error), "error");
+        }
+      }
+
+      async function acceptOwnership() {
+        try {
+          const provider = await requireProvider();
+          await switchToBase(provider);
+          await refreshState();
+
+          if (normalize(account) !== normalize(EXPECTED_OWNER)) {
+            throw new Error("Connected wallet is not the expected owner.");
+          }
+
+          setStatus("Submitting acceptOwnership() in Rabby...");
+          const txHash = await provider.request({
+            method: "eth_sendTransaction",
+            params: [
+              {
+                from: account,
+                to: ESCROW_ADDRESS,
+                data: SELECTORS.acceptOwnership,
+                chainId: BASE_CHAIN_ID_HEX,
+              },
+            ],
+          });
+
+          setStatus(
+            `Transaction submitted.\n${txHash}\n\nOpen: ${BASE_EXPLORER}/tx/${txHash}`,
+            "success",
+          );
+        } catch (error) {
+          setStatus(error.message || String(error), "error");
+        }
+      }
+
+      $("connectButton").addEventListener("click", connect);
+      $("checkButton").addEventListener("click", refreshState);
+      $("acceptButton").addEventListener("click", acceptOwnership);
+
+      if (window.ethereum) {
+        window.ethereum.on?.("accountsChanged", (accounts) => {
+          account = accounts[0] || null;
+          $("connectedWallet").textContent = account || "Not connected";
+          $("acceptButton").disabled = true;
+          if (account) refreshState().catch((error) => setStatus(error.message, "error"));
+        });
+        window.ethereum.on?.("chainChanged", () => {
+          if (account) refreshState().catch((error) => setStatus(error.message, "error"));
+        });
+      }
+    </script>
+  </body>
+</html>
